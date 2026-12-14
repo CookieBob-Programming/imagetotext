@@ -4,9 +4,13 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::process::Command;
 
+use base64::Engine;
+
 pub const REPO_URL: &str = "https://github.com/CookieBob-Programming/imagetotext.git";
-const VERSION_URL: &str =
-    "https://raw.githubusercontent.com/CookieBob-Programming/imagetotext/main/Cargo.toml";
+// The GitHub API is used instead of raw.githubusercontent.com because the raw
+// CDN can serve a stale Cargo.toml right after a push.
+const VERSION_API: &str =
+    "https://api.github.com/repos/CookieBob-Programming/imagetotext/contents/Cargo.toml?ref=main";
 
 #[derive(Debug, PartialEq)]
 pub enum UpdateResult {
@@ -33,13 +37,26 @@ pub fn parse_version(manifest: &str) -> Option<String> {
 
 fn remote_version() -> Option<String> {
     let output = Command::new("curl")
-        .args(["-fsSL", "--max-time", "15", VERSION_URL])
+        .args([
+            "-fsSL",
+            "-H",
+            "Accept: application/vnd.github+json",
+            "--max-time",
+            "15",
+            VERSION_API,
+        ])
         .output()
         .ok()?;
     if !output.status.success() {
         return None;
     }
-    parse_version(&String::from_utf8_lossy(&output.stdout))
+
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
+    let encoded = json.get("content")?.as_str()?.replace('\n', "");
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .ok()?;
+    parse_version(&String::from_utf8_lossy(&decoded))
 }
 
 /// The binary that should be restarted: prefer the cargo-installed one, since
