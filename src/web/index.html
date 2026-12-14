@@ -88,7 +88,6 @@
   }
 
   function clearAll() {
-    // Ignore a response that is still in flight.
     requestId++;
     fileInput.value = '';
     drop.classList.remove('over');
@@ -162,7 +161,6 @@
     }
   });
 
-  // Ctrl+V directly on the page
   window.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
     if (item) { event.preventDefault(); const file = item.getAsFile(); if (file) send(file); }
