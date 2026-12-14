@@ -19,6 +19,11 @@ Hello World
 - Layout-preserving output: leading spaces reproduce the horizontal position of each text block.
 - Terminal mode: `imagetotext /path/to/image.png`.
 - Web UI: file picker, drag & drop, clipboard paste (button or `Ctrl+V`), copy-to-clipboard.
+- **Raw switch** in the UI and `--raw` on the CLI: plain text without layout reconstruction.
+- **Self-update**: `imagetotext update` or the *Update* button pulls the latest GitHub release;
+  the web server automatically restarts itself afterwards.
+- **Daemon mode**: `imagetotext server -d` runs in the background, `imagetotext server stop`
+  stops it again.
 - Simple HTTP API for scripts: `POST /api/ocr` accepts raw image bytes.
 - Automatic language/tessdata discovery; optional `--lang`, `--psm`, `--tessdata` overrides.
 - OCR runs off the async runtime (`spawn_blocking`), so the server stays responsive.
@@ -30,6 +35,7 @@ Hello World
 | Rust | Edition 2024 (tested with 1.100.1) |
 | Tesseract | `tesseract` must be on your `PATH` (tested with 5.5.5) |
 | Language data | e.g. `eng.traineddata` (see setup below) |
+| curl, git, setsid | Needed by `setup.sh`, `update`, and daemon mode (all present on typical Linux systems) |
 
 Check your installation:
 
@@ -122,6 +128,7 @@ imagetotext /path/to/image.png
 imagetotext /path/to/image.png --lang eng+deu --psm 3
 imagetotext /path/to/image.png --raw
 imagetotext /path/to/image.png --tessdata /custom/tessdata
+imagetotext update                       # reinstall the latest version from GitHub
 ```
 
 | Option | Default | Description |
@@ -139,16 +146,25 @@ The recognized text goes to **stdout**; errors go to stderr with exit code 1.
 ## Web server
 
 ```sh
-imagetotext server
+imagetotext server                              # foreground
 imagetotext server --host 127.0.0.1 --port 3000
+imagetotext server -d                           # background (daemon)
+imagetotext server stop                         # stop the background server
 ```
+
+In daemon mode the PID is written to `~/.local/share/imagetotext/server.pid` and
+output goes to `~/.local/share/imagetotext/server.log`. `server stop` sends
+`SIGTERM` to that PID and removes the PID file.
 
 Open <http://127.0.0.1:3000>. The page supports:
 
 - choosing a file,
 - drag & drop,
 - pasting an image with the clipboard button or `Ctrl+V`,
-- copying the result to the clipboard.
+- a **Raw text (no layout)** switch – same as `--raw` on the CLI,
+- copying the result to the clipboard,
+- an **Update** button – pulls the latest GitHub release and restarts the page
+  automatically once the new server is listening.
 
 > **Clipboard note:** browsers only expose the Clipboard API in a secure context
 > (`localhost` or HTTPS). The browser may also ask for permission on first use.
@@ -160,6 +176,10 @@ Send raw image bytes; get the indented text back as `text/plain; charset=utf-8`:
 ```sh
 curl -s -X POST --data-binary @/path/to/image.png \
   http://127.0.0.1:3000/api/ocr
+
+# plain text without layout reconstruction
+curl -s -X POST --data-binary @/path/to/image.png \
+  'http://127.0.0.1:3000/api/ocr?raw=true'
 ```
 
 | Status | Meaning |
@@ -170,6 +190,16 @@ curl -s -X POST --data-binary @/path/to/image.png \
 | `500` | Internal server error |
 
 Upload limit: 20 MB.
+
+Trigger the self-update (same as the button / `imagetotext update`):
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/api/update
+```
+
+If a new version was installed, the server exits and a detached helper starts the
+fresh binary again on the same host/port in daemon mode. Already up-to-date
+replies with `Already up to date.` and no restart happens.
 
 ## How the indentation works
 
@@ -191,10 +221,12 @@ It is a monospace approximation, not a pixel-perfect reproduction of the origina
 src/main.rs              CLI definition and entry point
 src/ocr.rs               Tesseract invocation, language/tessdata discovery
 src/layout.rs            TSV parsing and indentation reconstruction (+ unit tests)
-src/server.rs            Axum routes and OCR endpoint
+src/server.rs            Axum routes, OCR endpoint, update endpoint, restart logic
+src/daemon.rs            PID file, background start, `server stop`
+src/updater.rs           Remote version check and `cargo install --git --force`
 src/web/index.html       Embedded single-page UI
 setup.sh                 Optional language-data installer
-Cargo.toml               Dependencies: axum 0.8, clap 4.6, tokio 1, tempfile 3
+Cargo.toml               Dependencies: axum 0.8, clap 4.6, serde 1, tempfile 3, tokio 1
 ```
 
 ## Troubleshooting
@@ -209,6 +241,13 @@ Cargo.toml               Dependencies: axum 0.8, clap 4.6, tokio 1, tempfile 3
   permission; some browsers require a prior user gesture.
 - **Poor recognition** – try `--psm 3` for structured pages, `--psm 11` for sparse text,
   or add the correct language with `--lang`.
+- **`server stop` says "No PID file found"** – the server was started in foreground or is
+  already stopped; check `~/.local/share/imagetotext/server.pid`.
+- **Update fails** – it needs network access, `curl`, `git` and `cargo`; the running
+  version is compared with the `version` in the remote `Cargo.toml`. If the check fails,
+  the latest commit is installed anyway.
+- **After a web update the page does not reload** – the server comes back as a daemon on the
+  same port; reload manually after a few seconds and check `server.log`.
 
 ## License
 

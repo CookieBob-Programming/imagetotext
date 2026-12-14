@@ -26,10 +26,12 @@
   button:hover,label.file:hover { border-color:var(--accent); }
   button:disabled { opacity:.5; cursor:not-allowed; }
   label.file input { display:none; }
-  #status { color:var(--muted); font-size:13px; margin-left:auto; }
+  .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; color:var(--muted); margin-left:auto; }
+  .switch input { width:18px; height:18px; accent-color:var(--accent); cursor:pointer; }
+  #status { color:var(--muted); font-size:13px; }
   #status.error { color:#f85149; }
   #status.ok { color:var(--ok); }
-  .result-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .result-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; }
   .result-head h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0; }
   .actions { display:flex; gap:10px; }
   pre { margin:0; background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:18px;
@@ -52,6 +54,7 @@
     <div class="row">
       <label class="file">Choose file<input id="file" type="file" accept="image/*"></label>
       <button id="paste" type="button">Paste image from clipboard</button>
+      <label class="switch"><input id="raw" type="checkbox">Raw text (no layout)</label>
       <span id="status">Ready</span>
     </div>
   </div>
@@ -60,6 +63,7 @@
     <div class="result-head">
       <h2>Result</h2>
       <div class="actions">
+        <button id="update" type="button">Update</button>
         <button id="clear" type="button" disabled>Clear</button>
         <button id="copy" type="button" disabled>Copy</button>
       </div>
@@ -67,13 +71,15 @@
     <pre id="result" class="empty">No text recognized yet.</pre>
   </div>
 
-  <p class="sub">Terminal: <code>imagetotext /path/to/image.png</code> · Server: <code>imagetotext server --port 3000</code></p>
+  <p class="sub">Terminal: <code>imagetotext /path/to/image.png</code> · Server: <code>imagetotext server -d</code> · Stop: <code>imagetotext server stop</code> · Update: <code>imagetotext update</code></p>
 </main>
 
 <script>
   const drop = document.getElementById('drop');
   const fileInput = document.getElementById('file');
   const pasteBtn = document.getElementById('paste');
+  const rawInput = document.getElementById('raw');
+  const updateBtn = document.getElementById('update');
   const clearBtn = document.getElementById('clear');
   const copyBtn = document.getElementById('copy');
   const result = document.getElementById('result');
@@ -88,6 +94,7 @@
   }
 
   function clearAll() {
+    // Ignore a response that is still in flight.
     requestId++;
     fileInput.value = '';
     drop.classList.remove('over');
@@ -103,7 +110,8 @@
     clearBtn.disabled = false;
     setStatus('Recognizing text …');
     try {
-      const response = await fetch('/api/ocr', {
+      const url = rawInput.checked ? '/api/ocr?raw=true' : '/api/ocr';
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': blob.type || 'application/octet-stream' },
         body: blob
@@ -161,6 +169,7 @@
     }
   });
 
+  // Ctrl+V directly on the page
   window.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
     if (item) { event.preventDefault(); const file = item.getAsFile(); if (file) send(file); }
@@ -174,6 +183,30 @@
       setStatus('Copied to clipboard', 'ok');
     } catch (error) {
       setStatus('Copy failed: ' + error.message, 'error');
+    }
+  });
+
+  updateBtn.addEventListener('click', async () => {
+    updateBtn.disabled = true;
+    setStatus('Updating from GitHub …');
+    try {
+      const response = await fetch('/api/update', { method: 'POST' });
+      const text = await response.text();
+      if (!response.ok) throw new Error(text.trim() || ('HTTP ' + response.status));
+      setStatus(text.trim() || 'Updated', 'ok');
+
+      // The server exits and a fresh process picks up the listening port.
+      for (let i = 0; i < 60; i++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        try {
+          const check = await fetch('/', { cache: 'no-store' });
+          if (check.ok) { location.reload(); return; }
+        } catch (error) { /* server is still restarting */ }
+      }
+      setStatus('Updated. Server is restarting – reload this page manually.', 'ok');
+    } catch (error) {
+      setStatus('Update failed: ' + error.message, 'error');
+      updateBtn.disabled = false;
     }
   });
 </script>
