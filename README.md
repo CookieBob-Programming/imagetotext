@@ -144,12 +144,12 @@ imagetotext update                       # reinstall the latest version from Git
 | `-h, --help` | – | Show help |
 | `-V, --version` | – | Show version |
 
-The recognized text goes to **stdout**; errors and update notices go to stderr with
-exit code 1, so piping the text stays clean:
+The recognized text goes to **stdout**. Errors go to stderr with exit code 1; update
+notices also go to stderr (on success), so piping the text stays clean:
 
 ```text
 $ imagetotext screenshot.png > text.txt
-Update available: v0.1.4 (you have v0.1.3). Run: imagetotext update
+Update available: vX.Y.Z (you have vA.B.C). Run: imagetotext update
 ```
 
 ## Web server
@@ -157,13 +157,14 @@ Update available: v0.1.4 (you have v0.1.3). Run: imagetotext update
 ```sh
 imagetotext server                              # foreground
 imagetotext server --host 127.0.0.1 --port 3000
-imagetotext server -d                           # background (daemon)
-imagetotext server stop                         # stop the background server
+imagetotext server -d                           # background (alias: --daemon)
+imagetotext server stop                         # stop the running server
 ```
 
-In daemon mode the PID is written to `~/.local/share/imagetotext/server.pid` and
-output goes to `~/.local/share/imagetotext/server.log`. `server stop` sends
-`SIGTERM` to that PID and removes the PID file.
+The PID is written to `~/.local/share/imagetotext/server.pid` for both foreground
+and daemon servers; in daemon mode the output additionally goes to
+`~/.local/share/imagetotext/server.log`. `server stop` sends `SIGTERM` to that PID
+and removes the PID file.
 
 Open <http://127.0.0.1:3000>. The page supports:
 
@@ -244,7 +245,8 @@ src/daemon.rs            PID file, background start, `server stop`
 src/updater.rs           Remote version check and `cargo install --git --force`
 src/web/index.html       Embedded single-page UI
 setup.sh                 Optional language-data installer
-Cargo.toml               Dependencies: axum 0.8, clap 4.6, serde 1, tempfile 3, tokio 1
+Cargo.toml               Dependencies: axum 0.8, base64 0.22, clap 4.6, serde 1,
+                         serde_json 1, tempfile 3, tokio 1
 ```
 
 ## Troubleshooting
