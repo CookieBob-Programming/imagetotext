@@ -100,6 +100,8 @@
   const placeholder = 'No text recognized yet.';
 
   let requestId = 0;
+  // The image that produced the currently displayed result.
+  let currentImage = null;
 
   function setStatus(text, kind = '') {
     status.textContent = text;
@@ -124,6 +126,7 @@
   function clearAll() {
     // Ignore a response that is still in flight.
     requestId++;
+    currentImage = null;
     fileInput.value = '';
     drop.classList.remove('over');
     result.textContent = placeholder;
@@ -135,6 +138,7 @@
 
   async function send(blob) {
     const id = ++requestId;
+    currentImage = blob;
     clearBtn.disabled = false;
     setStatus('Recognizing text …');
     try {
@@ -166,6 +170,11 @@
   fileInput.addEventListener('change', event => {
     const file = event.target.files[0];
     if (file) send(file);
+  });
+
+  // Recalculate with the currently loaded image when the raw switch changes.
+  rawInput.addEventListener('change', () => {
+    if (currentImage) send(currentImage);
   });
 
   drop.addEventListener('click', () => fileInput.click());

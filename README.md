@@ -171,7 +171,8 @@ Open <http://127.0.0.1:3000>. The page supports:
 - choosing a file,
 - drag & drop,
 - pasting an image with the clipboard button or `Ctrl+V`,
-- a **Raw text (no layout)** switch – same as `--raw` on the CLI,
+- a **Raw text (no layout)** switch – same as `--raw` on the CLI; toggling it
+  immediately re-runs the OCR with the currently loaded image,
 - copying the result to the clipboard,
 - an **Update** button – pulls the latest GitHub release and restarts the page
   automatically once the new server is listening,
