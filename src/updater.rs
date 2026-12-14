@@ -1,8 +1,10 @@
 //! Checks GitHub for a newer version and reinstalls the binary with cargo.
 
 use std::error::Error;
+use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 
@@ -11,6 +13,7 @@ pub const REPO_URL: &str = "https://github.com/CookieBob-Programming/imagetotext
 // CDN can serve a stale Cargo.toml right after a push.
 const VERSION_API: &str =
     "https://api.github.com/repos/CookieBob-Programming/imagetotext/contents/Cargo.toml?ref=main";
+const CHECK_TTL_SECS: u64 = 300;
 
 #[derive(Debug, PartialEq)]
 pub enum UpdateResult {
@@ -59,6 +62,66 @@ fn remote_version() -> Option<String> {
     parse_version(&String::from_utf8_lossy(&decoded))
 }
 
+fn cache_path() -> Option<PathBuf> {
+    let base = std::env::var("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .ok()
+        .or_else(|| std::env::var("HOME").ok().map(|home| PathBuf::from(home).join(".cache")))?;
+    Some(base.join("imagetotext/update-check"))
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+fn read_cache() -> Option<(u64, String)> {
+    let raw = fs::read_to_string(cache_path()?).ok()?;
+    let mut lines = raw.lines();
+    let checked_at: u64 = lines.next()?.parse().ok()?;
+    Some((checked_at, lines.next().unwrap_or("").to_string()))
+}
+
+fn write_cache(version: &str) {
+    if let Some(path) = cache_path() {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(path, format!("{}\n{}", now_secs(), version));
+    }
+}
+
+pub fn clear_cache() {
+    if let Some(path) = cache_path() {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Returns the newer remote version if one is available. The result is cached
+/// for five minutes so normal OCR calls do not hit the network every time.
+pub fn available_update() -> Option<String> {
+    let local = env!("CARGO_PKG_VERSION");
+
+    if let Some((checked_at, remote)) = read_cache()
+        && now_secs().saturating_sub(checked_at) < CHECK_TTL_SECS
+    {
+        return if !remote.is_empty() && remote != local {
+            Some(remote)
+        } else {
+            None
+        };
+    }
+
+    let remote = remote_version();
+    write_cache(remote.as_deref().unwrap_or(""));
+    match remote {
+        Some(version) if version != local => Some(version),
+        _ => None,
+    }
+}
+
 /// The binary that should be restarted: prefer the cargo-installed one, since
 /// `cargo install --force` replaces that path with the freshly built version.
 pub fn binary_path() -> PathBuf {
@@ -78,6 +141,7 @@ pub fn shell_quote(value: &str) -> String {
 
 /// Reinstalls from GitHub if the published version differs from the running one.
 pub fn update() -> Result<UpdateResult, Box<dyn Error + Send + Sync>> {
+    clear_cache();
     let local = env!("CARGO_PKG_VERSION");
 
     match remote_version() {

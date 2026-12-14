@@ -151,6 +151,14 @@ fn run() -> Result<(), Box<dyn Error>> {
                 ocr::recognize(&bytes, &config)?
             };
             println!("{text}");
+
+            // Keep stdout clean for piping: the notice goes to stderr.
+            if let Some(version) = updater::available_update() {
+                eprintln!(
+                    "Update available: v{version} (you have v{}). Run: imagetotext update",
+                    env!("CARGO_PKG_VERSION")
+                );
+            }
         }
     }
 

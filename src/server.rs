@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Query, State};
+use axum::http::header::{HeaderName, HeaderValue};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -44,6 +45,7 @@ pub async fn serve(ctx: ServerContext) -> Result<(), Box<dyn Error>> {
             post(ocr_handler).layer(DefaultBodyLimit::max(MAX_UPLOAD)),
         )
         .route("/api/update", post(update_handler))
+        .route("/api/update-status", get(update_status_handler))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
@@ -69,20 +71,40 @@ async fn ocr_handler(
     let bytes = body.to_vec();
     let cfg = state.cfg.clone();
     let raw = query.raw;
-    let result =
-        tokio::task::spawn_blocking(move || {
-            if raw {
-                ocr::plain_text(&bytes, &cfg)
+    let result = tokio::task::spawn_blocking(
+        move || -> Result<(String, Option<String>), ocr::OcrError> {
+            let text = if raw {
+                ocr::plain_text(&bytes, &cfg)?
             } else {
-                ocr::recognize(&bytes, &cfg)
-            }
-        })
-        .await;
+                ocr::recognize(&bytes, &cfg)?
+            };
+            Ok((text, updater::available_update()))
+        },
+    )
+    .await;
 
     match result {
-        Ok(Ok(text)) => (StatusCode::OK, text).into_response(),
+        Ok(Ok((text, update))) => {
+            let mut response = (StatusCode::OK, text).into_response();
+            if let Some(version) = update
+                && let Ok(value) = HeaderValue::from_str(&version)
+            {
+                response.headers_mut().insert(
+                    HeaderName::from_static("x-update-available"),
+                    value,
+                );
+            }
+            response
+        }
         Ok(Err(e)) => (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+async fn update_status_handler() -> Response {
+    match tokio::task::spawn_blocking(updater::available_update).await {
+        Ok(Some(version)) => (StatusCode::OK, version).into_response(),
+        _ => StatusCode::NO_CONTENT.into_response(),
     }
 }
 

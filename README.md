@@ -20,8 +20,11 @@ Hello World
 - Terminal mode: `imagetotext /path/to/image.png`.
 - Web UI: file picker, drag & drop, clipboard paste (button or `Ctrl+V`), copy-to-clipboard.
 - **Raw switch** in the UI and `--raw` on the CLI: plain text without layout reconstruction.
+- **Update notices**: after OCR the CLI prints how to update, and the web page shows a
+  banner with a *Click here to update* button when a newer version exists.
 - **Self-update**: `imagetotext update` or the *Update* button pulls the latest GitHub release;
-  the web server automatically restarts itself afterwards.
+  the web server automatically restarts itself afterwards. (Version checks are cached for
+  five minutes.)
 - **Daemon mode**: `imagetotext server -d` runs in the background, `imagetotext server stop`
   stops it again.
 - Simple HTTP API for scripts: `POST /api/ocr` accepts raw image bytes.
@@ -141,7 +144,13 @@ imagetotext update                       # reinstall the latest version from Git
 | `-h, --help` | – | Show help |
 | `-V, --version` | – | Show version |
 
-The recognized text goes to **stdout**; errors go to stderr with exit code 1.
+The recognized text goes to **stdout**; errors and update notices go to stderr with
+exit code 1, so piping the text stays clean:
+
+```text
+$ imagetotext screenshot.png > text.txt
+Update available: v0.1.4 (you have v0.1.3). Run: imagetotext update
+```
 
 ## Web server
 
@@ -164,7 +173,9 @@ Open <http://127.0.0.1:3000>. The page supports:
 - a **Raw text (no layout)** switch – same as `--raw` on the CLI,
 - copying the result to the clipboard,
 - an **Update** button – pulls the latest GitHub release and restarts the page
-  automatically once the new server is listening.
+  automatically once the new server is listening,
+- an update banner with **Click here to update** whenever a newer version is available
+  (also shown after an OCR result).
 
 > **Clipboard note:** browsers only expose the Clipboard API in a secure context
 > (`localhost` or HTTPS). The browser may also ask for permission on first use.
@@ -188,6 +199,13 @@ curl -s -X POST --data-binary @/path/to/image.png \
 | `400` | Empty request body |
 | `422` | OCR failed (e.g. missing language data) |
 | `500` | Internal server error |
+
+Successful OCR responses carry `X-Update-Available: <version>` when a newer release exists.
+The page also checks on load via:
+
+```sh
+curl -s http://127.0.0.1:3000/api/update-status   # newer version, or empty (204)
+```
 
 Upload limit: 20 MB.
 

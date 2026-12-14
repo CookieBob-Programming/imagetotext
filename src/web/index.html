@@ -34,6 +34,11 @@
   .result-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; }
   .result-head h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0; }
   .actions { display:flex; gap:10px; }
+  .banner { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#2b2416;
+            border:1px solid #9e6a03; color:#f0c674; padding:12px 16px; border-radius:8px;
+            margin-bottom:20px; }
+  .banner.hidden { display:none; }
+  .banner button { padding:6px 10px; }
   pre { margin:0; background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:18px;
         min-height:180px; max-height:55vh; overflow:auto; white-space:pre; tab-size:4;
         font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
@@ -59,6 +64,11 @@
     </div>
   </div>
 
+  <div id="update-banner" class="banner hidden">
+    <span id="update-message"></span>
+    <button id="banner-update" type="button">Click here to update</button>
+  </div>
+
   <div class="card">
     <div class="result-head">
       <h2>Result</h2>
@@ -80,6 +90,9 @@
   const pasteBtn = document.getElementById('paste');
   const rawInput = document.getElementById('raw');
   const updateBtn = document.getElementById('update');
+  const updateBanner = document.getElementById('update-banner');
+  const updateMessage = document.getElementById('update-message');
+  const bannerUpdate = document.getElementById('banner-update');
   const clearBtn = document.getElementById('clear');
   const copyBtn = document.getElementById('copy');
   const result = document.getElementById('result');
@@ -91,6 +104,21 @@
   function setStatus(text, kind = '') {
     status.textContent = text;
     status.className = kind;
+  }
+
+  function showUpdateBanner(version) {
+    updateMessage.textContent = 'Update available: v' + version + '. You are running an older version.';
+    updateBanner.classList.remove('hidden');
+  }
+
+  async function checkUpdateStatus() {
+    try {
+      const response = await fetch('/api/update-status');
+      if (response.ok) {
+        const version = (await response.text()).trim();
+        if (version) showUpdateBanner(version);
+      }
+    } catch (error) { /* offline – no notice */ }
   }
 
   function clearAll() {
@@ -117,8 +145,10 @@
         body: blob
       });
       const text = await response.text();
+      const available = response.headers.get('X-Update-Available');
       if (!response.ok) throw new Error(text.trim() || ('HTTP ' + response.status));
       if (id !== requestId) return; // a newer action (e.g. Clear) superseded this one
+      if (available) showUpdateBanner(available);
       if (!text) {
         result.textContent = '(No text recognized)';
         result.classList.add('empty');
@@ -186,8 +216,9 @@
     }
   });
 
-  updateBtn.addEventListener('click', async () => {
+  async function doUpdate() {
     updateBtn.disabled = true;
+    bannerUpdate.disabled = true;
     setStatus('Updating from GitHub …');
     try {
       const response = await fetch('/api/update', { method: 'POST' });
@@ -207,8 +238,13 @@
     } catch (error) {
       setStatus('Update failed: ' + error.message, 'error');
       updateBtn.disabled = false;
+      bannerUpdate.disabled = false;
     }
-  });
+  }
+
+  updateBtn.addEventListener('click', doUpdate);
+  bannerUpdate.addEventListener('click', doUpdate);
+  checkUpdateStatus();
 </script>
 </body>
 </html>
