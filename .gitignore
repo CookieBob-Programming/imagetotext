@@ -1,0 +1,3 @@
+/target
+/tessdata/*.traineddata
+/tessdata/configs/

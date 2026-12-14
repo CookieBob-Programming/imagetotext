@@ -1,0 +1,16 @@
+[package]
+name = "imagetotext"
+version = "0.1.0"
+edition = "2024"
+description = "OCR mit positionserhaltender Einrückung – CLI und Webserver"
+license = "MIT"
+
+[[bin]]
+name = "imagetotext"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8.9"
+clap = { version = "4.6.10", features = ["derive"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
