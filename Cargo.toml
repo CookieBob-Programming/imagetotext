@@ -1,6 +1,6 @@
 [package]
 name = "imagetotext"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "OCR with layout-preserving indentation – CLI and web server"
 license = "MIT"
