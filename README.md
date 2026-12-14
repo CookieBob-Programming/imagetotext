@@ -82,15 +82,38 @@ This step makes the installed binary work from **any** directory. `curl` is requ
 
 ## Install the binary
 
+Install directly from GitHub (no crates.io account needed):
+
 ```sh
-cargo install --path .     # installs "imagetotext" into ~/.cargo/bin
+cargo install --git https://github.com/CookieBob-Programming/imagetotext.git
 ```
 
-Make sure `~/.cargo/bin` is on your `PATH`, then:
+Or from a local checkout:
+
+```sh
+cargo install --path .
+```
+
+Both put `imagetotext` into `~/.cargo/bin`. Add that directory to your `PATH`
+if it is not there yet:
+
+```sh
+# fish (persistent)
+fish_add_path ~/.cargo/bin
+
+# bash / zsh (add to ~/.bashrc or ~/.zshrc)
+export PATH="$HOME/.cargo/bin:$PATH"
+```
+
+Then verify from any directory:
 
 ```sh
 imagetotext --version
 ```
+
+> `cargo install` copies only the binary – `setup.sh` is not installed with it.
+> Install the language data separately: run `./setup.sh` from a clone, or use
+> your distribution's package (e.g. `sudo pacman -S tesseract-data-eng` on Arch).
 
 ## Terminal usage
 
