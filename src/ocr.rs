@@ -1,4 +1,4 @@
-//! Ruft Tesseract auf und wandelt dessen TSV-Ausgabe in eingerückten Text um.
+//! Runs Tesseract and converts its TSV output into indented text.
 
 use std::error::Error;
 use std::fmt;
@@ -12,7 +12,7 @@ use crate::layout;
 pub struct OcrConfig {
     pub lang: String,
     pub psm: u8,
-    /// Verzeichnis, das *.traineddata und configs/tsv enthält.
+    /// Directory containing *.traineddata and configs/tsv.
     pub tessdata: Option<PathBuf>,
 }
 
@@ -26,9 +26,9 @@ impl fmt::Display for OcrError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             OcrError::Io(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                write!(f, "Tesseract nicht gefunden – bitte installieren ({e})")
+                write!(f, "Tesseract not found – please install it ({e})")
             }
-            OcrError::Io(e) => write!(f, "Datei- oder Prozessfehler: {e}"),
+            OcrError::Io(e) => write!(f, "File or process error: {e}"),
             OcrError::Tesseract(e) => write!(f, "Tesseract: {e}"),
         }
     }
@@ -52,7 +52,7 @@ fn has_traineddata(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Sucht ein nutzbares tessdata-Verzeichnis (explizit, ENV, Projekt, Home, System).
+/// Finds a usable tessdata directory (explicit, env, project, home, system).
 pub fn find_tessdata(explicit: Option<&Path>) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
 
@@ -61,7 +61,7 @@ pub fn find_tessdata(explicit: Option<&Path>) -> Option<PathBuf> {
     }
     if let Some(value) = std::env::var_os("TESSDATA_PREFIX") {
         let prefix = PathBuf::from(value);
-        // Manche Builds erwarten das tessdata-Verzeichnis selbst, andere den Parent.
+        // Some builds expect the tessdata directory itself, others its parent.
         candidates.push(prefix.join("tessdata"));
         candidates.push(prefix);
     }
@@ -88,7 +88,7 @@ fn tesseract_cmd(tessdata: Option<&Path>) -> Command {
     command
 }
 
-/// Sprachen abfragen; `eng` bevorzugen, sonst die erste nicht-OSD-Sprache.
+/// Queries available languages; prefers `eng`, otherwise the first non-OSD language.
 pub fn list_languages(tessdata: Option<&Path>) -> Result<Vec<String>, OcrError> {
     let output = tesseract_cmd(tessdata).arg("--list-langs").output()?;
     if !output.status.success() {
@@ -131,7 +131,7 @@ fn image_extension(bytes: &[u8]) -> &'static str {
     } else if bytes.starts_with(b"BM") {
         "bmp"
     } else {
-        // Tesseract/Leptonica erkennt den Typ auch bei falscher Endung meist selbst.
+        // Tesseract/Leptonica usually detects the type even with a wrong extension.
         "png"
     }
 }
@@ -164,7 +164,7 @@ fn run(bytes: &[u8], cfg: &OcrConfig, tsv: bool) -> Result<Vec<u8>, OcrError> {
         let hint = if stderr.contains("Failed loading language")
             || stderr.contains("Error opening data file")
         {
-            " (Sprachdateien fehlen – Pfad mit --tessdata prüfen)"
+            " (language data missing – check the path with --tessdata)"
         } else {
             ""
         };
@@ -174,14 +174,14 @@ fn run(bytes: &[u8], cfg: &OcrConfig, tsv: bool) -> Result<Vec<u8>, OcrError> {
     Ok(output.stdout)
 }
 
-/// Erkennt Text und gibt ihn mit positionserhaltender Einrückung zurück.
+/// Recognizes text and returns it with layout-preserving indentation.
 pub fn recognize(bytes: &[u8], cfg: &OcrConfig) -> Result<String, OcrError> {
     let output = run(bytes, cfg, true)?;
     let tsv = String::from_utf8_lossy(&output);
     Ok(layout::render(&layout::parse_tsv(&tsv)))
 }
 
-/// Rohe Tesseract-Ausgabe ohne Layout-Rekonstruktion (`--raw`).
+/// Raw Tesseract output without layout reconstruction (`--raw`).
 pub fn plain_text(bytes: &[u8], cfg: &OcrConfig) -> Result<String, OcrError> {
     let output = run(bytes, cfg, false)?;
     Ok(String::from_utf8_lossy(&output).trim().to_string())

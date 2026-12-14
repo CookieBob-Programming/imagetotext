@@ -1,4 +1,4 @@
-//! Axum-Webserver: eine Seite zum Hochladen/Einfügen und eine rohe OCR-API.
+//! Axum web server: a page for uploading/pasting images and a raw OCR API.
 
 use std::error::Error;
 use std::sync::Arc;
@@ -26,7 +26,7 @@ pub async fn serve(host: &str, port: u16, cfg: OcrConfig) -> Result<(), Box<dyn 
 
     let addr = format!("{host}:{port}");
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    println!("imagetotext server läuft auf http://{addr}");
+    println!("imagetotext server running at http://{addr}");
     axum::serve(listener, app).await?;
     Ok(())
 }
@@ -37,10 +37,10 @@ async fn index() -> Html<&'static str> {
 
 async fn ocr_handler(State(cfg): State<Arc<OcrConfig>>, body: Bytes) -> Response {
     if body.is_empty() {
-        return (StatusCode::BAD_REQUEST, "Keine Bilddaten gesendet").into_response();
+        return (StatusCode::BAD_REQUEST, "No image data received").into_response();
     }
 
-    // OCR ist CPU- und blockierend – weg vom Tokio-Worker-Thread.
+    // OCR is CPU-heavy and blocking – keep it off the Tokio worker threads.
     let bytes = body.to_vec();
     let cfg = cfg.as_ref().clone();
     let result = tokio::task::spawn_blocking(move || ocr::recognize(&bytes, &cfg)).await;

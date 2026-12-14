@@ -180,7 +180,7 @@ Cargo.toml               Dependencies: axum 0.8, clap 4.6, tokio 1, tempfile 3
   `--tessdata /path/to/tessdata`.
 - **No TSV output / empty result** – the `configs/tsv` file must exist in the tessdata
   directory; `setup.sh` copies it from `/usr/share/tessdata/configs`.
-- **`Tesseract nicht gefunden` / "Tesseract not found"** – install Tesseract and make sure
+- **"Tesseract not found"** – install Tesseract and make sure
   it is on your `PATH`.
 - **Clipboard button does nothing** – use `localhost` or HTTPS and grant the browser
   permission; some browsers require a prior user gesture.

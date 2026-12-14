@@ -11,41 +11,41 @@ use clap::{Parser, Subcommand};
 #[command(
     name = "imagetotext",
     version,
-    about = "Texterkennung mit positionserhaltender Einrückung",
+    about = "Text recognition with layout-preserving indentation",
     arg_required_else_help = true
 )]
 struct Cli {
-    /// Bilddatei, deren Text erkannt werden soll
+    /// Image file whose text should be recognized
     image: Option<PathBuf>,
 
     #[command(subcommand)]
     command: Option<Commands>,
 
-    /// Tesseract-Sprache(n), z. B. eng oder eng+deu
-    #[arg(short, long, global = true, value_name = "SPRACHE")]
+    /// Tesseract language(s), e.g. eng or eng+deu
+    #[arg(short, long, global = true, value_name = "LANG")]
     lang: Option<String>,
 
-    /// Page Segmentation Mode von Tesseract (6 = ein Textblock)
+    /// Tesseract page segmentation mode (6 = single text block)
     #[arg(long, global = true, default_value_t = 6, value_name = "PSM")]
     psm: u8,
 
-    /// Verzeichnis mit *.traineddata und configs/tsv
-    #[arg(long, global = true, value_name = "VERZEICHNIS")]
+    /// Directory with *.traineddata and configs/tsv
+    #[arg(long, global = true, value_name = "DIR")]
     tessdata: Option<PathBuf>,
 
-    /// Rohen Tesseract-Text ohne Layout-Einrückung ausgeben
+    /// Print plain Tesseract text without layout reconstruction
     #[arg(long, global = true)]
     raw: bool,
 }
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Webserver mit Upload-Seite starten
+    /// Start the web server with the upload page
     Server {
-        /// Adresse zum Binden
+        /// Address to bind
         #[arg(long, default_value = "127.0.0.1")]
         host: String,
-        /// Port
+        /// Port to listen on
         #[arg(long, default_value_t = 3000)]
         port: u16,
     },
@@ -79,9 +79,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             runtime.block_on(server::serve(&host, port, config))?;
         }
         None => {
-            let path = cli.image.ok_or(
-                "Kein Bild angegeben. Nutzung: imagetotext <bild.png> oder imagetotext server",
-            )?;
+            let path = cli
+                .image
+                .ok_or("No image provided. Usage: imagetotext <image.png> or imagetotext server")?;
             let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let text = if cli.raw {
                 ocr::plain_text(&bytes, &config)?

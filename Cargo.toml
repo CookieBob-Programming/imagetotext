@@ -2,7 +2,7 @@
 name = "imagetotext"
 version = "0.1.0"
 edition = "2024"
-description = "OCR mit positionserhaltender Einrückung – CLI und Webserver"
+description = "OCR with layout-preserving indentation – CLI and web server"
 license = "MIT"
 
 [[bin]]

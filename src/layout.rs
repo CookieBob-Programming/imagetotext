@@ -1,9 +1,9 @@
-//! Wandelt Tesseract-TSV-Wörter in einen String mit positionserhaltender
-//! Leerzeichen-Einrückung um (eine monospaced Annäherung an das Bild).
+//! Converts Tesseract TSV words into a string with layout-preserving
+//! space indentation (a monospace approximation of the image).
 
 use std::collections::BTreeMap;
 
-/// Ein erkanntes Wort inklusive seiner Bounding-Box (Pixel, Tesseract-TSV).
+/// A recognized word including its bounding box (pixels, Tesseract TSV).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Word {
     pub block: i32,
@@ -16,7 +16,7 @@ pub struct Word {
     pub text: String,
 }
 
-/// Parst die TSV-Ausgabe von Tesseract. Nur Zeilen mit `level = 5` sind Wörter.
+/// Parses Tesseract TSV output. Only rows with `level = 5` are words.
 pub fn parse_tsv(tsv: &str) -> Vec<Word> {
     let mut words = Vec::new();
 
@@ -62,15 +62,15 @@ fn median(values: &mut [f64]) -> f64 {
     }
 }
 
-/// Erzeugt den eingerückten Text. Führende Leerzeichen entsprechen der
-/// horizontalen Position im Bild, Leerzeilen vertikalen Lücken.
+/// Produces the indented text. Leading spaces match the horizontal position
+/// in the image; blank lines represent vertical gaps.
 pub fn render(words: &[Word]) -> String {
     if words.is_empty() {
         return String::new();
     }
 
-    // Durchschnittliche Breite eines Zeichens und durchschnittliche Zeilenhöhe
-    // aus den erkannten Wörtern schätzen – das ergibt das monospaced Raster.
+    // Estimate the average character width and line height from the recognized
+    // words – this defines the monospace grid.
     let mut ratios: Vec<f64> = words
         .iter()
         .filter(|w| w.width > 0)
@@ -88,8 +88,8 @@ pub fn render(words: &[Word]) -> String {
     let origin_left = words.iter().map(|w| w.left).min().unwrap_or(0);
     let origin_top = words.iter().map(|w| w.top).min().unwrap_or(0);
 
-    // Tesseract liefert die Zeilenzugehörigkeit bereits mit – sie ist
-    // zuverlässiger als ein reines Clustering nach y-Koordinaten.
+    // Tesseract already provides the line membership – more reliable than
+    // clustering by y-coordinate alone.
     let mut groups: BTreeMap<(i32, i32, i32), Vec<&Word>> = BTreeMap::new();
     for word in words {
         groups
@@ -111,8 +111,8 @@ pub fn render(words: &[Word]) -> String {
             let mut col =
                 (((word.left - origin_left) as f64 / char_w).round() as isize).max(0) as usize;
 
-            // Mindestens eine Leerzelle zwischen zwei Wörtern derselben Zeile,
-            // damit die Schätzung der Zeichenbreite Wörter nicht zusammenklebt.
+            // Keep at least one blank cell between words on the same line so
+            // an imprecise width estimate does not glue words together.
             if let Some(end) = row_ends.get(&row)
                 && col <= end + 1
             {
@@ -142,8 +142,7 @@ pub fn render(words: &[Word]) -> String {
         let text: String = row.into_iter().collect();
         let text = text.trim_end().to_string();
         if text.is_empty() {
-            // Mehrere Leerzeilen zu einer zusammenfassen, aber keine
-            // Leerzeile am Anfang erzeugen.
+            // Collapse multiple blank lines into one, and never start with one.
             if previous_empty || lines.is_empty() {
                 continue;
             }
